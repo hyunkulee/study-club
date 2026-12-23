@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>스터디그룹 초대장</title>
+<meta name="description" content="새로운 배움의 장으로 초대합니다. 스터디그룹 모집 안내와 신청">
+<meta property="og:title" content="스터디그룹 초대장">
+<meta property="og:description" content="새로운 배움의 장으로 초대합니다">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#2a160d">
+<link rel="icon" href="assets/seal.webp">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=IM+Fell+English&family=Nanum+Pen+Script&family=Song+Myung&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="desk" aria-hidden="true"><div class="lamp"></div><div class="motes"></div></div>
+<main class="stage">
+  <div class="props" aria-hidden="true">
+    <img class="ink" src="assets/ink.webp" alt="">
+    <img class="quill" src="assets/quill.webp" alt="">
+  </div>
+  <div class="book closed" id="book">
+    <div class="board"></div>
+    <nav class="page left" id="left" aria-label="신청 단계"></nav>
+    <div class="page right" id="right" inert></div>
+    <div class="cover" id="cover">
+      <div class="cover-front">
+        <i class="corner"></i><i class="corner"></i><i class="corner"></i><i class="corner"></i>
+        <p class="series" lang="en">Vintage Literary<br>Study Club</p>
+        <h1 id="coverTitle"></h1>
+        <button type="button" class="plaque" id="open"></button>
+      </div>
+      <div class="cover-back"></div>
+    </div>
+  </div>
+</main>
+<noscript><p class="noscript">이 초대장은 자바스크립트를 켜야 열 수 있습니다.</p></noscript>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
