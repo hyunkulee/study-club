@@ -80,10 +80,10 @@
   const pages = {
     [NOTICE]: () => {
       const N = C.notice;
-      const items = [...N.items, ...(crew ? [["지사 팀 인원", "대표자 포함 " + crew]] : []), ["모집 마감", C.deadline ? day(new Date(C.deadline)) : "추후 안내"]];
+      const items = [...N.items, ...(crew ? [["지사 팀 인원", `대표자를 포함해 ${crew}`]] : []), ["모집 마감", C.deadline ? day(new Date(C.deadline)) : "추후 안내"]];
       return h("section", {}, run(NOTICE), heading(N.title),
         h("p", { class: "intro" }, N.intro.map((l) => h("span", {}, l))), h("p", {}, N.body),
-        h("dl", { class: "facts" }, items.map(([a, b]) => h("div", {}, h("dt", {}, a), h("dd", {}, b)))),
+        h("dl", { class: "facts guide" }, items.map(([a, b]) => h("div", {}, h("dt", {}, a), h("dd", {}, [b].flat().map((t) => h("p", {}, t)))))),
         h("div", { class: "foot" }, isClosed() ? h("p", { class: "note" }, "모집이 마감되었습니다. 관심을 가져 주셔서 감사합니다.")
           : button("신청하기", () => go(TYPE))));
     },

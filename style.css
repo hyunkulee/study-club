@@ -70,6 +70,8 @@ h2{font-size:clamp(27px,5.4vw,34px);line-height:1.35;margin-top:14px}
 .facts div{display:grid;grid-template-columns:6.2em 1fr;gap:12px;padding:12px 2px;border-bottom:1px solid var(--line)}
 .facts dt{color:var(--soft)}
 .facts ol{list-style:none}
+.guide p+p{margin-top:6px}
+@media(max-width:520px){.guide div{grid-template-columns:1fr;gap:2px}}
 .foot{margin-top:30px}
 .foot .btn{width:100%}
 .note{padding:14px 16px;background:var(--sky-lt);border-radius:8px}
