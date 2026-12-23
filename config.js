@@ -13,19 +13,16 @@ window.STUDY_CONFIG = {
     publishableKey: "sb_publishable_4JQeH1nCupZdOTE7TzY3sA_YiuqNIV-",
   },
 
-  /* 첫 화면과 표지 */
+  /* 첫 화면 */
   cover: {
-    title: ["새로운", "배움의 장으로", "초대합니다"],
-    button: "초대장 열기",
+    title: "스터디그룹 모집",
+    button: "모집 안내 보기",
   },
-
-  /* 표지를 열면 잠시 보이는 속표지 */
-  titlePage: ["한 권의 책을 펼치듯", "새로운 배움을 시작합니다"],
 
   /* 모집 안내 (확정 전 샘플입니다) */
   notice: {
     title: "스터디그룹 모집 안내",
-    inkLines: ["함께 읽고, 나누고,", "성장할 동료를 찾습니다."],
+    intro: ["함께 읽고, 나누고,", "성장할 동료를 찾습니다."],
     body: "바쁜 하루 가운데 잠시 책장을 넘기며 서로의 생각을 나누는 자리입니다.",
     items: [
       ["신청 대상", "본사 개인 · 지사 팀"],

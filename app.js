@@ -2,7 +2,7 @@
 (() => {
   const C = window.STUDY_CONFIG;
   const $ = (id) => document.getElementById(id);
-  const [book, left, right, cover] = ["book", "left", "right", "cover"].map($);
+  const [hero, main, page] = ["hero", "main", "page"].map($);
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
   const wait = (ms) => new Promise((r) => setTimeout(r, calm.matches ? 0 : ms));
 
@@ -21,15 +21,14 @@
   }
 
   /* ── 상태: 본사와 지사 입력은 서로 섞이지 않도록 따로 보관 ── */
-  const STEPS = ["속표지", "모집 안내", "소속 선택", "신청서 작성", "입력 내용 확인", "신청 완료"];
-  const COVER = -1, TITLE = 0, NOTICE = 1, TYPE = 2, FORM = 3, REVIEW = 4, DONE = 5;
+  const HERO = 0, NOTICE = 1, TYPE = 2, FORM = 3, REVIEW = 4, DONE = 5;
   const state = {
     type: null,
     hq: { name: "", department: "" },
     branch: { branch: "", team: "", leader: "", members: Array(Math.max(1, (C.team.min || 2) - 1)).fill("") },
     consent: false,
   };
-  let current = COVER, finished = false, savedAt = null;
+  let current = HERO, finished = false, savedAt = null;
   let submission = { body: "", key: "" };
 
   const clean = (s) => s.normalize("NFC").replace(/\s+/g, " ").trim();
@@ -62,6 +61,7 @@
         seen.add(k);
       });
       const n = roster().length;
+      if (n < 2) e.count = "대표자 외에 팀원을 한 명 이상 추가해 주세요.";
       if (min && n < min) e.count = `팀은 대표자를 포함해 ${min}명 이상이어야 합니다.`;
       if (max && n > max) e.count = `팀은 대표자를 포함해 ${max}명까지 신청할 수 있습니다.`;
     }
@@ -69,41 +69,29 @@
   }
 
   /* ── 각 페이지 ─────────────────────────────────────────── */
-  const heading = (...t) => h("h2", { tabindex: "-1" }, ...t);
+  const svg = (markup) => new DOMParser().parseFromString(markup, "image/svg+xml").documentElement;
+  const heading = (text) => h("h2", { tabindex: "-1" }, text);
   const run = (n) => h("div", { class: "run" },
-    h("button", { type: "button", onclick: () => history.back() }, n === NOTICE ? "‹ 표지로" : "‹ 이전"),
+    h("button", { type: "button", onclick: () => history.back() }, n === NOTICE ? "‹ 첫 화면" : "‹ 이전"),
     h("span", {}, `${n} / 4`));
-  const headpiece = () => h("img", { class: "head", src: "assets/head.webp", alt: "", width: 1000, height: 400 });
   const crew = [C.team.min && `${C.team.min}명 이상`, C.team.max && `${C.team.max}명 이하`].filter(Boolean).join(", ");
   const button = (label, onclick) => h("button", { type: onclick ? "button" : "submit", class: "btn", onclick }, h("span", {}, label));
 
   const pages = {
-    [TITLE]: () => h("section", { class: "sheet titlepage" },
-      headpiece(), h("p", { class: "latin", lang: "en" }, "Ex Libris"),
-      heading(C.titlePage.map((t, i) => h("span", { class: "write", style: `--d:${i * 0.7}s;--t:1s` }, t)))),
-
     [NOTICE]: () => {
-      const N = C.notice, closed = isClosed();
+      const N = C.notice;
       const items = [...N.items, ...(crew ? [["지사 팀 인원", "대표자 포함 " + crew]] : []), ["모집 마감", C.deadline ? day(new Date(C.deadline)) : "추후 안내"]];
-      const t = 0.3 + N.inkLines.length * 0.9;
-      return h("section", { class: "sheet notice" }, run(NOTICE), headpiece(), heading(N.title),
-        h("p", { class: "hand" }, N.inkLines.map((l, i) => h("span", { class: "write", style: `--d:${0.3 + i * 0.9}s` }, l))),
-        h("p", { class: "rise", style: `--d:${t}s` }, N.body),
-        h("dl", { class: "facts rise", style: `--d:${t + 0.2}s` }, items.map(([a, b]) => h("div", {}, h("dt", {}, a), h("dd", {}, b)))),
-        h("div", { class: "foot" }, closed ? h("p", { class: "note" }, "모집이 마감되었습니다. 관심을 가져 주셔서 감사합니다.")
-          : button("신청하러 가기", () => go(TYPE))));
+      return h("section", {}, run(NOTICE), heading(N.title),
+        h("p", { class: "intro" }, N.intro.map((l) => h("span", {}, l))), h("p", {}, N.body),
+        h("dl", { class: "facts" }, items.map(([a, b]) => h("div", {}, h("dt", {}, a), h("dd", {}, b)))),
+        h("div", { class: "foot" }, isClosed() ? h("p", { class: "note" }, "모집이 마감되었습니다. 관심을 가져 주셔서 감사합니다.")
+          : button("신청하기", () => go(TYPE))));
     },
 
     [TYPE]: () => {
-      const pick = (type) => async () => { state.type = type; state.consent = false; go(FORM); };
-      const choice = (type, name, desc, paths) => {
-        const svg = new DOMParser().parseFromString(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" aria-hidden="true"><path d="${paths}"/></svg>`, "image/svg+xml").documentElement;
-        return h("button", { type: "button", class: "choice", onclick: pick(type) }, h("span", { class: "tome" }, svg, h("b", {}, name)), h("small", {}, desc));
-      };
-      return h("section", { class: "sheet" }, run(TYPE), heading("어느 소속에서 신청하시나요?"),
-        h("div", { class: "choices" },
-          choice("hq", "① 본사", "개인으로 신청합니다", "M24 13C19 9 12 8 5 10v27c7-2 14-1 19 3 5-4 12-5 19-3V10c-7-2-14-1-19 3zM24 13v27M10 17c3-.5 6 0 9 1.500M10 23c3-.5 6 0 9 1.500M29 18.500c3-1.500 6-2 9-1.500M29 24.500c3-1.500 6-2 9-1.500"),
-          choice("branch", "② 지사", "팀으로 신청합니다", "M8 33h31v8H8a4 4 0 0 1 0-8zM11 37h28M6 24h30a4 4 0 0 1 0 8H6zM6 28h28M12 15h30v8H12a4 4 0 0 1 0-8zM15 19h27M14 7l22-1 .5 8-22 1z")));
+      const choice = (type, label) => button(label, () => { state.type = type; state.consent = false; go(FORM); });
+      return h("section", { class: "type" }, run(TYPE), heading("어느 소속에서 신청하시나요?"),
+        h("div", { class: "choices" }, choice("hq", "본사 · 개인 신청"), choice("branch", "지사 · 팀 신청")));
     },
 
     [FORM]: () => (state.type === "hq" ? hqForm() : branchForm()),
@@ -135,7 +123,7 @@
   }
 
   function hqForm() {
-    return h("form", { class: "sheet", novalidate: true, onsubmit: submitForm }, run(FORM),
+    return h("form", { novalidate: true, onsubmit: submitForm }, run(FORM),
       heading("본사 개인 신청서"), h("p", { class: "lead" }, "이름과 부서를 적어 주세요."),
       field("name", "이름", state.hq, "name", { maxlength: 50, autocomplete: "name", enterkeyhint: "next" }),
       field("department", "부서", state.hq, "department", { maxlength: 80, enterkeyhint: "done" }),
@@ -191,7 +179,7 @@
       }
     });
     draw();
-    return h("form", { class: "sheet", novalidate: true, onsubmit: submitForm,
+    return h("form", { novalidate: true, onsubmit: submitForm,
         onkeydown: (e) => { // 마지막 칸 이전에 Enter 로 제출되지 않게
           if (e.key === "Enter" && !e.isComposing && ["branch", "team", "leader"].includes(e.target.id)) {
             e.preventDefault(); ({ branch: $("team"), team: $("leader"), leader: $("m0") || $("add") })[e.target.id].focus();
@@ -230,9 +218,8 @@
         btn.disabled = false; label.textContent = text;
       }
     });
-    return h("section", { class: "sheet" }, run(REVIEW), heading("이대로 신청할까요?"),
+    return h("section", {}, run(REVIEW), heading("이대로 신청할까요?"),
       h("dl", { class: "facts" }, rows.map(([a, b]) => h("div", {}, h("dt", {}, a), h("dd", {}, b)))),
-      !hq && !C.team.min && team.length === 1 && h("p", { class: "note", style: "margin-top:16px" }, "아직 대표자 한 분만 있습니다. 함께할 팀원이 있다면 이전으로 돌아가 추가해 주세요."),
       h("div", { class: "privacy" }, h("p", {}, h("b", {}, "개인정보 수집·이용 안내")),
         h("p", {}, `수집 항목: ${hq ? "이름, 부서" : "지사명, 팀명, 대표자와 팀원 이름"}, 신청 일시`),
         h("p", {}, `이용 목적: ${P.purpose}`),
@@ -243,15 +230,22 @@
   }
 
   function done() {
-    const hq = state.type === "hq", name = hq ? clean(state.hq.name) : clean(state.branch.team);
-    const [a, b] = hq ? ["스터디그룹 신청이 완료되었습니다.", "함께 배우고 성장할 시간을 기대합니다."]
-      : ["팀 신청이 완료되었습니다.", "함께 읽고 나누는 특별한 여정을 응원합니다."];
-    const flourish = new DOMParser().parseFromString('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 210 30" aria-hidden="true"><path pathLength="1" d="M6 14C60 4 150 2 200 9 150 8 90 14 62 24c30-8 66-9 92-4"/></svg>', "image/svg+xml").documentElement;
-    return h("section", { class: "sheet done" }, h("div", { class: "ribbon" }), heading(a), h("p", { class: "lead" }, b),
-      h("div", { class: "sign" }, h("span", { class: "write name" }, name), flourish,
-        h("div", { class: "track", "aria-hidden": "true" }, h("img", { src: "assets/quill.webp", alt: "" }))),
-      h("img", { class: "seal", src: "assets/seal.webp", alt: "봉인 도장" }),
-      h("p", { class: "when" }, `${day(savedAt)} 접수`));
+    const lead = state.type === "hq" ? "함께 배우고 성장할 시간을 기대합니다." : "함께 읽고 나누는 특별한 여정을 응원합니다.";
+    const lines = (x, dir) => [0, 1, 2, 3, 4].map((i) => `<path d="M${x} ${74 + i * 13}q${dir * 58} ${-15 + i} ${dir * 112} ${-5 + i * 0.6}"/>`).join("");
+    const book = svg(`<svg xmlns="http://www.w3.org/2000/svg" class="book" viewBox="0 0 420 196" aria-hidden="true">
+      <defs><linearGradient id="pl" x1="0" x2="1"><stop offset="0" stop-color="#fffdf7"/><stop offset=".72" stop-color="#fbf5e8"/><stop offset="1" stop-color="#dfd9cd"/></linearGradient>
+      <linearGradient id="pr" x1="0" x2="1"><stop offset="0" stop-color="#e3ddd1"/><stop offset=".2" stop-color="#fcf7ec"/><stop offset="1" stop-color="#fffdf7"/></linearGradient>
+      <linearGradient id="rb" x1="0" x2="1"><stop offset="0" stop-color="#6fb2ea"/><stop offset=".5" stop-color="#8cc6f4"/><stop offset="1" stop-color="#62a6e0"/></linearGradient>
+      <clipPath id="inbook"><path d="M206 47Q300 18 374 42L420 196H206Z"/></clipPath></defs>
+      <ellipse cx="210" cy="172" rx="196" ry="15" fill="#c79d6d" opacity=".2"/>
+      <path d="M14 163L44 45Q126 24 210 50Q294 24 376 45L406 163Q306 148 226 174H194Q114 148 14 163Z" fill="#5f97c9" stroke="#44759f" stroke-width="1.5" stroke-linejoin="round"/>
+      <path d="M22 156L50 42Q130 22 210 50Q290 22 370 42L398 156Q296 140 210 168Q124 140 22 156Z" fill="#efe6d3" stroke="#c9b99b"/>
+      <g fill="none" stroke="#d6c8ad" stroke-width="1"><path d="M24 152Q124 136 210 164Q296 136 396 152M26 148Q124 132 210 160Q296 132 394 148M28 144Q124 128 210 156Q296 128 392 144"/></g>
+      <path d="M30 140L56 39Q134 18 210 48V152Q124 124 30 140Z" fill="url(#pl)" stroke="#d9cdb6"/><path d="M390 140L364 39Q286 18 210 48V152Q296 124 390 140Z" fill="url(#pr)" stroke="#d9cdb6"/>
+      <g fill="none" stroke="#cbd8e6" stroke-width="1.3" stroke-linecap="round">${lines(194, -1)}${lines(262, 1)}</g>
+      <g clip-path="url(#inbook)"><path class="ribbon" d="M222 40Q230 84 226 128L225 182L238 171L252 183Q254 128 248 84L244 32Z" fill="url(#rb)" stroke="#5597d2" stroke-width=".8"/></g></svg>`);
+    return h("section", { class: "done" }, book, heading("신청이 완료되었습니다"), h("p", { class: "lead" }, lead),
+      h("p", { class: "when" }, `${state.type === "hq" ? clean(state.hq.name) + " 님" : clean(state.branch.team) + " 팀"} · ${day(savedAt)} 접수`));
   }
 
   /* ── 저장: 서버가 신청 번호(uuid)를 돌려줄 때만 성공으로 처리 ── */
@@ -300,100 +294,75 @@
     return s.replace(/^(.{8})(.{4})(.{4})(.{4})/, "$1-$2-$3-$4-");
   }
 
-  /* ── 책장 넘기기와 이동 ─────────────────────────────────── */
-  const toc = (n) => h("div", { class: "toc" },
-    h("div", { class: "plate" }, h("img", { src: "assets/plate.webp", alt: "", width: 860, height: 1120 }), h("i")),
-    h("ol", {}, STEPS.slice(1).map((t, i) => {
-      const s = i + 1, past = s < n && !finished;
-      return h("li", {}, h("button", { type: "button", disabled: !past, "aria-current": s === n ? "step" : null,
-        onclick: () => history.go(s - current) }, t));
-    })));
+  /* ── 화면 전환 ─────────────────────────────────────────── */
+  /* 종이 한 장이 말리며 넘어가는 모양. t=0 덮인 상태, t=1 왼쪽으로 완전히 넘어간 상태.
+     접히는 선이 오른쪽 아래에서 왼쪽으로 이동하고, 접힌 부분은 그 선에 비친 뒷면으로 그립니다. */
+  const px = (n) => n.toFixed(1) + "px", poly = (...pts) => `polygon(${pts.map(([x, y]) => px(x) + " " + px(y)).join(",")})`;
+  function bend({ top, rear, fold, cast }, W, H, t) {
+    const e = t * t * (3 - 2 * t), b = W * (1 - e), k = 0.42 * (1 - e) + 1e-4, x0 = b + H * k;
+    const nx = 1 / Math.hypot(1, k), ny = k * nx, x = Math.min(x0, W), y = x0 > W ? H - (W - b) / k : 0;
+    const c = 2 * nx * nx - 1, s = 2 * nx * ny, L = H * 3;
+    top.style.clipPath = poly([0, 0], [x, 0], [x, y], [b, H], [0, H]);
+    rear.style.clipPath = poly([W - x, y], [0, y], [0, H], [W - b, H]);
+    rear.style.transform = `matrix(${c},${s},${-s},${c},${-W * c + 2 * nx * nx * b + s * H},${-s * (W - b) + 2 * ny * ny * H})`;
+    fold.style.transform = `translate(${px(W - b)},${px(H)}) rotate(${Math.atan2(ny, -nx)}rad) translateY(${px(-L / 2)})`;
+    cast.style.transform = `translate(${px(b)},${px(H)}) rotate(${Math.atan2(ny, nx)}rad) translateY(${px(-L / 2)})`;
+    fold.style.opacity = cast.style.opacity = Math.min(1, (W - b) / 60, b / 50);
+    top.parentNode.style.visibility = t >= 1 ? "hidden" : "";
+  }
 
-  const ended = (el, ms) => new Promise((r) => { // animationend 를 놓쳐도 멈추지 않게
-    const t = setTimeout(r, ms);
-    el.addEventListener("animationend", (e) => { if (e.target === el) { clearTimeout(t); r(); } });
-  });
-
-  /* 종이가 말리며 넘어가는 움직임.
-     오른쪽 아래 모서리부터 들려 접히는 선이 왼쪽으로 이동하고, 접힌 부분은 그 선에 비친 뒷면으로 보입니다.
-     자르기와 이동이 어긋나 보이지 않도록 네 요소를 한 프레임 안에서 함께 갱신합니다. */
-  function curl({ top, rear, fold, cast }, W, H, ms, forward) {
-    const px = (n) => n.toFixed(2) + "px", poly = (...pts) => `polygon(${pts.map(([x, y]) => px(x) + " " + px(y)).join(",")})`;
-    const L = H * 3;
-    fold.style.height = cast.style.height = px(L);
-    const draw = (t) => {
-      const e = t * t * (3 - 2 * t); // 천천히 들려 부드럽게 내려앉음
-      const b = W * (1 - e), k = 0.36 * (1 - e) + 1e-4, x0 = b + H * k; // 접힌 선: (x0,0)–(b,H)
-      const nx = 1 / Math.hypot(1, k), ny = k * nx;
-      const x = Math.min(x0, W), y = x0 > W ? H - (W - b) / k : 0;
-      const c = 2 * nx * nx - 1, s = 2 * nx * ny, depth = Math.min(1, (W - b) / 60, b / 50);
-      top.style.clipPath = poly([0, 0], [x, 0], [x, y], [b, H], [0, H]);
-      rear.style.clipPath = poly([W - x, y], [0, y], [0, H], [W - b, H]);
-      rear.style.transform = `matrix(${c},${s},${-s},${c},${-W * c + 2 * nx * nx * b + s * H},${-s * (W - b) + 2 * ny * ny * H})`;
-      fold.style.transform = `translate(${px(W - b)},${px(H)}) rotate(${Math.atan2(ny, -nx)}rad) translateY(${px(-L / 2)})`;
-      cast.style.transform = `translate(${px(b)},${px(H)}) rotate(${Math.atan2(ny, nx)}rad) translateY(${px(-L / 2)})`;
-      fold.style.opacity = cast.style.opacity = depth;
-    };
-    draw(forward ? 0 : 1);
-    return new Promise((done) => {
+  /* 첫 화면 그림과 빈 종이 두 장, 모두 세 장이 0.8초 동안 잇달아 넘어감 */
+  async function flutter(swap) {
+    const W = innerWidth, H = innerHeight, TOTAL = 800, GAP = 130, EACH = TOTAL - GAP * 2;
+    const picture = hero.cloneNode(true);
+    picture.removeAttribute("id"); picture.classList.add("leafed"); picture.style.position = "absolute";
+    picture.querySelectorAll("[id]").forEach((x) => x.removeAttribute("id"));
+    const leaves = [picture, h("div", { class: "lines" }), h("div", { class: "lines" })].map((face) => {
+      const p = { fold: h("div", { class: "strip" }), cast: h("div", { class: "strip" }), top: h("div", { class: "leafpage" }, face) };
+      p.fold.style.height = p.cast.style.height = px(H * 3);
+      p.rear = h("div", { class: "leafpage rear" }, p.fold);
+      p.el = h("div", {}, h("div", { class: "under" }, p.cast), p.top, p.rear);
+      return p;
+    });
+    const layer = h("div", { class: "flutter", "aria-hidden": "true" }, [...leaves].reverse().map((p) => p.el));
+    layer.inert = true;
+    const draw = (ms) => leaves.forEach((p, i) => bend(p, W, H, Math.min(1, Math.max(0, (ms - i * GAP) / EACH))));
+    draw(0);
+    document.body.append(layer);
+    swap();
+    await new Promise((end) => {
       let start;
       const step = (now) => {
         start ??= now;
-        const t = Math.min(1, (now - start) / ms);
-        draw(forward ? t : 1 - t);
-        t < 1 ? requestAnimationFrame(step) : done();
+        draw(now - start);
+        now - start < TOTAL ? requestAnimationFrame(step) : end();
       };
       requestAnimationFrame(step);
-      setTimeout(done, ms + 1500); // 화면이 가려져 프레임이 멈춰도 다음으로 진행
+      setTimeout(end, TOTAL + 1500); // 화면이 가려져 프레임이 멈춰도 다음으로 진행
     });
+    layer.remove();
   }
 
-  async function turn(n) {
-    const next = pages[n](), forward = n > current, old = right.firstElementChild;
-    if (scrollY > 0) scrollTo(0, 0);
-    right.inert = left.inert = true;
-    if (!calm.matches) {
-      const top = h("div", { class: "page right" }), rear = h("div", { class: "page left" }, toc(forward ? n : current));
-      const s1 = h("div", { class: "strip" }), s2 = h("div", { class: "strip" });
-      rear.append(s2);
-      const layer = h("div", { class: "curl", "aria-hidden": "true" }, h("div", { class: "under" }, s1), top, h("div", { class: "flap" }, rear));
-      layer.inert = true;
-      (forward ? old : next).classList.add("still"); // 이미 쓰인 글씨가 다시 써지지 않게
-      if (forward) old.style.cssText = `flex:none;height:${old.offsetHeight}px`; // 새 쪽 높이에 따라 밀리지 않게
-      book.classList.add("turning");
-      if (forward) { top.append(old); right.replaceChildren(next); } else { top.append(next); left.replaceChildren(toc(n)); }
-      book.append(layer);
-      await curl({ top, rear, fold: s2, cast: s1 }, layer.offsetWidth, layer.offsetHeight, innerWidth < 980 ? 900 : 1100, forward);
-      if (!forward) right.replaceChildren(next);
-      layer.remove();
-      book.classList.remove("turning");
-    } else right.replaceChildren(next);
-    left.replaceChildren(toc(n));
+  async function render(n) {
+    const enter = () => {
+      document.body.dataset.view = n === HERO ? "hero" : "page";
+      hero.inert = n !== HERO; main.hidden = n === HERO;
+      hero.classList.remove("near");
+      page.replaceChildren(...(n === HERO ? [] : [pages[n]()]));
+      scrollTo(0, 0);
+    };
+    if (current === HERO && n === NOTICE && !calm.matches) {
+      hero.classList.add("near"); // 책 쪽으로 살짝 다가감
+      await wait(380);
+      await flutter(enter);
+    } else {
+      page.classList.add("swap");
+      await wait(current === HERO ? 0 : 180);
+      enter();
+      page.classList.remove("swap");
+    }
     current = n;
-    right.inert = left.inert = false;
-    right.querySelector("h2").focus({ preventScroll: true });
-  }
-
-  async function openBook() {
-    right.replaceChildren(pages[TITLE]()); left.replaceChildren(toc(TITLE));
-    document.body.classList.add("away");
-    book.classList.remove("closed"); book.classList.add("opening");
-    cover.inert = true;
-    if (!calm.matches) await ended(cover, 2100);
-    book.classList.replace("opening", "open");
-    current = TITLE;
-    await wait(1500);
-    await turn(NOTICE);
-  }
-  async function closeBook() {
-    right.inert = true;
-    scrollTo(0, 0);
-    book.classList.replace("open", "closing");
-    document.body.classList.remove("away");
-    if (!calm.matches) await ended(cover, 1500);
-    book.classList.replace("closing", "closed");
-    current = COVER; cover.inert = false;
-    $("open").focus({ preventScroll: true });
+    (n === HERO ? $("heroTitle") : page.querySelector("h2")).focus({ preventScroll: true });
   }
 
   let queue = Promise.resolve();
@@ -402,9 +371,7 @@
       if (n >= FORM && !state.type) n = TYPE;
       if (n === REVIEW && Object.keys(problems()).length) n = FORM;
       if (n === DONE && !finished) n = REVIEW;
-      if (n === current) return;
-      if (n === COVER) return closeBook();
-      return current === COVER ? openBook() : turn(n);
+      if (n !== current) return render(n);
     });
     return queue;
   }
@@ -412,32 +379,25 @@
   async function go(n) {
     if (moving) return;
     moving = true;
-    await wait(300); // 잉크가 번질 시간
     history[n === DONE ? "replaceState" : "pushState"]({ s: n }, "");
     await show(n);
     moving = false;
   }
   addEventListener("popstate", (e) => {
-    if (finished) { history.replaceState({ s: COVER }, ""); return location.reload(); }
-    show(e.state ? e.state.s : COVER);
+    if (finished) { history.replaceState({ s: HERO }, ""); return location.reload(); }
+    show(e.state ? e.state.s : HERO);
   });
 
-  /* 버튼을 누른 자리에서 잉크가 번지는 효과 */
-  document.addEventListener("click", (e) => {
-    const b = e.target.closest(".btn,.choice,.plaque");
-    const host = b && (b.querySelector(".tome") || b);
-    if (!b || calm.matches) return;
-    const r = host.getBoundingClientRect(), k = e.detail === 0;
-    const blot = h("i", { class: "blot", style: `left:${k ? r.width / 2 : e.clientX - r.left}px;top:${k ? r.height / 2 : e.clientY - r.top}px` });
-    host.append(blot);
-    blot.addEventListener("animationend", () => blot.remove());
-  }, true);
+  /* 종이 가장자리를 아주 조금 고르지 않게 */
+  const edge = (n, f) => Array.from({ length: n }, (_, i) => f((i / n) * 100, (Math.sin(i * 12.9898) * 43758.5453 % 1 + 1) % 1 * 2.4));
+  document.documentElement.style.setProperty("--deckle", `polygon(${[
+    ...edge(26, (p, j) => `${p}% ${j.toFixed(1)}px`), ...edge(26, (p, j) => `calc(100% - ${j.toFixed(1)}px) ${p}%`),
+    ...edge(26, (p, j) => `${100 - p}% calc(100% - ${j.toFixed(1)}px)`), ...edge(26, (p, j) => `${j.toFixed(1)}px ${100 - p}%`)].join(",")})`);
 
   /* ── 시작 ──────────────────────────────────────────────── */
-  $("coverTitle").append(...C.cover.title.map((t) => h("span", {}, t)));
+  document.title = C.cover.title;
+  $("heroTitle").append(C.cover.title);
   $("open").append(C.cover.button);
   $("open").addEventListener("click", () => go(NOTICE));
-  document.querySelector(".motes").append(...Array.from({ length: 9 }, (_, i) =>
-    h("i", { style: `left:${(i * 37 + 8) % 96}%;top:${35 + ((i * 23) % 55)}%;animation-delay:${-i * 1.7}s;animation-duration:${11 + (i % 4) * 2}s` })));
-  history.replaceState({ s: COVER }, "");
+  history.replaceState({ s: HERO }, "");
 })();
