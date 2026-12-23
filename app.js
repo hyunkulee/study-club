@@ -27,6 +27,7 @@
     hq: { name: "", department: "" },
     branch: { branch: "", team: "", leader: "", members: Array(Math.max(1, (C.team.min || 2) - 1)).fill("") },
     consent: false,
+    code: "",
   };
   let current = HERO, finished = false, savedAt = null;
   let submission = { body: "", key: "" };
@@ -80,10 +81,17 @@
   const pages = {
     [NOTICE]: () => {
       const N = C.notice;
-      const items = [...N.items, ...(crew ? [["지사 팀 인원", `대표자를 포함해 ${crew}`]] : []), ["모집 마감", C.deadline ? day(new Date(C.deadline)) : "추후 안내"]];
-      return h("section", {}, run(NOTICE), heading(N.title),
-        h("p", { class: "intro" }, N.intro.map((l) => h("span", {}, l))), h("p", {}, N.body),
-        h("dl", { class: "facts guide" }, items.map(([a, b]) => h("div", {}, h("dt", {}, a), h("dd", {}, [b].flat().map((t) => h("p", {}, t)))))),
+      const person = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})"><circle cx="0" cy="-13" r="7"/><path d="M-12 13V8a12 10 0 0 1 24 0v5z"/></g>`;
+      const people = (n) => svg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${n > 1 ? 0 : 22} 0 76 40" aria-hidden="true">${n > 1 ? person(16, 24, 0.85) + person(60, 24, 0.85) : ""}${person(38, 25, 1.08)}</svg>`);
+      const title = (t) => h("h3", {}, t);
+      return h("section", { class: "notice" }, run(NOTICE), heading(N.title),
+        h("p", { class: "intro" }, N.intro.map((l) => h("span", {}, l))),
+        title("신청 대상"), h("p", { class: "target" }, N.target),
+        h("div", { class: "how" }, N.how.map((w) => h("div", {}, people(w.people), h("p", { class: "who" }, w.who), h("p", { class: "kind" }, w.type),
+          h("ul", {}, [...(w.people > 1 && crew ? [h("strong", {}, `대표자 포함 ${crew}`)] : []), ...w.points].map((t) => h("li", {}, t)))))),
+        title("활동 내용"),
+        h("ol", { class: "acts" }, N.activities.map(([a, b]) => h("li", {}, h("strong", {}, a), h("span", {}, b)))),
+        h("p", { class: "until" }, h("span", {}, "모집 마감"), h("strong", {}, C.deadline ? day(new Date(C.deadline)) : "추후 안내")),
         h("div", { class: "foot" }, isClosed() ? h("p", { class: "note" }, "모집이 마감되었습니다. 관심을 가져 주셔서 감사합니다.")
           : button("신청하기", () => go(TYPE))));
     },
@@ -204,8 +212,11 @@
     const box = h("input", { type: "checkbox", id: "consent" });
     box.checked = state.consent;
     box.addEventListener("change", () => { state.consent = box.checked; err.textContent = ""; });
+    const code = field("code", "사내 신청 코드", state, "code", { maxlength: 60, placeholder: "사내 공지에 적힌 코드", autocapitalize: "off", spellcheck: "false" });
+    const codeInput = code.querySelector("input"), codeError = (t) => { mark(codeInput, code.querySelector(".err"), t); codeInput.focus(); };
     const err = h("p", { class: "err", role: "alert" });
     const btn = button(hq ? "스터디그룹 신청하기" : "우리 팀 신청하기", async () => {
+      if (!clean(state.code)) return codeError("사내 신청 코드를 입력해 주세요.");
       if (!state.consent) { err.textContent = "개인정보 수집·이용에 동의해 주세요."; return box.focus(); }
       const label = btn.firstChild, text = label.textContent;
       err.textContent = ""; btn.disabled = true; label.textContent = "신청서를 보내는 중…";
@@ -214,12 +225,13 @@
         savedAt = new Date(); finished = true;
         go(DONE);
       } catch (e) {
-        err.textContent = e.message;
+        if (e.code === "WRONG_CODE") codeError(e.message); else err.textContent = e.message;
         btn.disabled = false; label.textContent = text;
       }
     });
     return h("section", {}, run(REVIEW), heading("이대로 신청할까요?"),
       h("dl", { class: "facts" }, rows.map(([a, b]) => h("div", {}, h("dt", {}, a), h("dd", {}, b)))),
+      code,
       h("div", { class: "privacy" }, h("p", {}, h("b", {}, "개인정보 수집·이용 안내")),
         h("p", {}, `수집 항목: ${hq ? "이름, 부서" : "지사명, 팀명, 대표자와 팀원 이름"}, 신청 일시`),
         h("p", {}, `이용 목적: ${P.purpose}`),
@@ -257,6 +269,7 @@
     DUPLICATE_MEMBER: "팀원 명단에 같은 이름이 있습니다. 이전으로 돌아가 확인해 주세요.",
     TEAM_TOO_SMALL: "팀 인원이 최소 기준보다 적습니다.",
     TEAM_TOO_LARGE: "팀 인원이 최대 기준보다 많습니다.",
+    WRONG_CODE: "신청 코드가 맞지 않습니다. 사내 공지에서 코드를 확인해 주세요.",
     INVALID_INPUT: "입력 내용을 다시 확인해 주세요.",
     CONSENT_REQUIRED: "개인정보 수집·이용에 동의해 주세요.",
   };
@@ -277,7 +290,7 @@
       res = await fetch(`${C.supabase.url}/rest/v1/rpc/${hq ? "studyclub_submit_hq" : "studyclub_submit_branch"}`, {
         method: "POST", signal: ctl.signal,
         headers: { apikey: C.supabase.publishableKey, "Content-Type": "application/json" },
-        body: JSON.stringify({ p_key: submission.key, ...data }),
+        body: JSON.stringify({ p_key: submission.key, ...data, p_code: state.code }),
       });
       out = await res.json();
     } catch {
@@ -285,7 +298,7 @@
     } finally { clearTimeout(timer); }
     if (res.ok && typeof out === "string" && out.length === 36) return;
     const m = MESSAGES[out && out.message];
-    throw new Error((typeof m === "function" ? m() : m) || "신청이 저장되지 않았습니다. 잠시 후 다시 시도해 주세요.");
+    throw Object.assign(new Error((typeof m === "function" ? m() : m) || "신청이 저장되지 않았습니다. 잠시 후 다시 시도해 주세요."), { code: out && out.message });
   }
   function uuid() {
     const b = crypto.getRandomValues(new Uint8Array(16));

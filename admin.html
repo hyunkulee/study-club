@@ -25,6 +25,10 @@
     <div class="notice" id="sync" hidden><p id="syncText"></p><button type="button" id="syncBtn">서버에 반영</button></div>
     <div class="notice" id="expired" hidden><p id="expiredText"></p><button type="button" id="purgeBtn"></button></div>
     <dl class="sum" id="sum"></dl>
+    <form class="tools" id="codeForm">
+      <label class="wide">사내 신청 코드<input id="code" type="text" autocomplete="off" maxlength="40"></label>
+      <button>코드 저장</button><p id="codeMsg" role="status"></p>
+    </form>
     <div class="tools">
       <label>구분<select id="fType"><option value="">전체</option><option value="hq">본사</option><option value="branch">지사</option></select></label>
       <label>지사<select id="fBranch"><option value="">모든 지사</option></select></label>

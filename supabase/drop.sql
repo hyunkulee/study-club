@@ -2,10 +2,10 @@
 -- 먼저 관리자 화면에서 본사·지사 CSV를 내려받으세요. 다른 테이블은 건드리지 않습니다.
 begin;
 drop view public.studyclub_branch_overview;
-drop function public.studyclub_submit_hq(uuid, text, text, boolean);
-drop function public.studyclub_submit_branch(uuid, text, text, text, text[], boolean);
+drop function public.studyclub_submit_hq(uuid, text, text, boolean, text);
+drop function public.studyclub_submit_branch(uuid, text, text, text, text[], boolean, text);
 drop function public.studyclub_purge_expired();
-drop function public.studyclub_check_open();
+drop function public.studyclub_check_open(text);
 drop table public.studyclub_branch_members, public.studyclub_branch_teams,
            public.studyclub_hq_applications, public.studyclub_admins, public.studyclub_settings;
 drop function public.studyclub_is_admin();

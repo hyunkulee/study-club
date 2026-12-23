@@ -21,9 +21,12 @@ create table public.studyclub_settings (
   team_min       int check (team_min >= 1),
   team_max       int check (team_max >= 1),
   retention_days int check (retention_days >= 1),
+  -- 사내 신청 코드. 관리자만 볼 수 있고, 공백과 대소문자는 구분하지 않습니다.
+  access_code    text not null check (char_length(regexp_replace(access_code, '\s+', '', 'g')) between 6 and 40),
   check (team_min is null or team_max is null or team_min <= team_max)
 );
-insert into public.studyclub_settings (team_min, retention_days) values (3, 30);
+insert into public.studyclub_settings (team_min, retention_days, access_code)
+values (3, 30, upper(substr(md5(gen_random_uuid()::text), 1, 8)));  -- 임의 코드. 관리자 화면에서 바꿉니다.
 
 -- 관리자 계정
 create table public.studyclub_admins (
@@ -77,7 +80,7 @@ as $$ select exists (select 1 from public.studyclub_admins where user_id = auth.
 
 -- ── 신청 저장 ────────────────────────────────────────────────
 -- 방문자는 테이블에 직접 접근할 수 없고 아래 두 함수로만 신청합니다.
-create function public.studyclub_check_open() returns public.studyclub_settings
+create function public.studyclub_check_open(p_code text) returns public.studyclub_settings
 language plpgsql stable set search_path = ''
 as $$
 declare s public.studyclub_settings;
@@ -86,11 +89,14 @@ begin
   if s.deadline is not null and now() > s.deadline then
     raise exception 'DEADLINE_PASSED';
   end if;
+  if public.studyclub_key(p_code) <> public.studyclub_key(s.access_code) then
+    raise exception 'WRONG_CODE';
+  end if;
   return s;
 end $$;
 
 create function public.studyclub_submit_hq(
-  p_key uuid, p_name text, p_department text, p_consent boolean
+  p_key uuid, p_name text, p_department text, p_consent boolean, p_code text
 ) returns uuid
 language plpgsql security definer set search_path = ''
 as $$
@@ -104,7 +110,7 @@ begin
    where submission_key = p_key and name = v_name and department = v_dept;
   if found then return v_id; end if;
 
-  perform public.studyclub_check_open();
+  perform public.studyclub_check_open(p_code);
   if p_key is null or v_name = '' or v_dept = ''
      or char_length(v_name) > 50 or char_length(v_dept) > 80 then
     raise exception 'INVALID_INPUT';
@@ -120,7 +126,7 @@ end $$;
 
 -- 팀과 팀원 전체가 한 트랜잭션입니다. 한 명이라도 실패하면 팀까지 모두 취소됩니다.
 create function public.studyclub_submit_branch(
-  p_key uuid, p_branch text, p_team text, p_leader text, p_members text[], p_consent boolean
+  p_key uuid, p_branch text, p_team text, p_leader text, p_members text[], p_consent boolean, p_code text
 ) returns uuid
 language plpgsql security definer set search_path = ''
 as $$
@@ -138,7 +144,7 @@ begin
      and team_name = v_team and leader_name = v_leader;
   if found then return v_id; end if;
 
-  s := public.studyclub_check_open();
+  s := public.studyclub_check_open(p_code);
   -- 비정상적으로 큰 요청만 차단(인원 기준 아님)
   if pg_column_size(p_members) > 100000 then raise exception 'INVALID_INPUT'; end if;
   if p_key is null or v_branch = '' or v_team = '' or v_leader = ''
@@ -213,7 +219,7 @@ revoke all on public.studyclub_settings, public.studyclub_admins, public.studycl
 grant select on public.studyclub_settings, public.studyclub_hq_applications,
                 public.studyclub_branch_teams, public.studyclub_branch_members,
                 public.studyclub_branch_overview to authenticated;
-grant update (deadline, team_min, team_max, retention_days) on public.studyclub_settings to authenticated;
+grant update (deadline, team_min, team_max, retention_days, access_code) on public.studyclub_settings to authenticated;
 
 create policy studyclub_admin_read on public.studyclub_settings
   for select to authenticated using ((select public.studyclub_is_admin()));
@@ -229,13 +235,13 @@ create policy studyclub_admin_read on public.studyclub_branch_members
 
 revoke all on function
   public.studyclub_clean(text), public.studyclub_key(text), public.studyclub_is_admin(),
-  public.studyclub_check_open(), public.studyclub_purge_expired(),
-  public.studyclub_submit_hq(uuid, text, text, boolean),
-  public.studyclub_submit_branch(uuid, text, text, text, text[], boolean)
+  public.studyclub_check_open(text), public.studyclub_purge_expired(),
+  public.studyclub_submit_hq(uuid, text, text, boolean, text),
+  public.studyclub_submit_branch(uuid, text, text, text, text[], boolean, text)
   from public, anon, authenticated;
 grant execute on function
-  public.studyclub_submit_hq(uuid, text, text, boolean),
-  public.studyclub_submit_branch(uuid, text, text, text, text[], boolean)
+  public.studyclub_submit_hq(uuid, text, text, boolean, text),
+  public.studyclub_submit_branch(uuid, text, text, text, text[], boolean, text)
   to anon, authenticated;
 grant execute on function public.studyclub_is_admin(), public.studyclub_purge_expired() to authenticated;
 

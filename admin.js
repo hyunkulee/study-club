@@ -50,7 +50,7 @@
     const keep = $("fBranch").value, names = [...new Set(teams.map((x) => x.branch_name))].sort((a, b) => a.localeCompare(b, "ko"));
     $("fBranch").replaceChildren(el("option", "모든 지사", { value: "" }), ...names.map((n) => el("option", n, { value: n })));
     $("fBranch").value = names.includes(keep) ? keep : "";
-    summary(); draw(); checkSettings(s[0]);
+    summary(); draw(); checkSettings(s[0]); $("code").value = s[0].access_code;
     screen(true);
   }
 
@@ -114,6 +114,16 @@
     if (!r.length) throw new Error("권한 없음");
     checkSettings(r[0]);
   });
+  $("codeForm").onsubmit = async (e) => {
+    e.preventDefault();
+    const code = $("code").value.trim(), n = norm(code).length, say = (t) => ($("codeMsg").textContent = t);
+    if (n < 6 || n > 40) return say("코드는 공백을 빼고 6자 이상 40자 이하로 정해 주세요.");
+    try {
+      const r = await call("/rest/v1/studyclub_settings?id=eq.1", { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify({ access_code: code }) });
+      if (!r.length) throw new Error("권한 없음");
+      say("저장했습니다. 지금부터 이 코드로만 신청됩니다.");
+    } catch (x) { say(""); fail(x); }
+  };
   $("purgeBtn").onclick = () => {
     const b = $("purgeBtn");
     if (!b.dataset.ask) { b.dataset.ask = "1"; b.textContent = "되돌릴 수 없습니다. 한 번 더 누르면 삭제"; return; }

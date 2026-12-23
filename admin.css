@@ -23,6 +23,7 @@ main{max-width:1192px;margin:auto;padding:24px 16px 60px}
 .sum dt{color:var(--soft)}.sum dd{font:700 34px/1.2 var(--title);color:var(--wine)}.sum small{font-size:17px}
 .tools{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:22px 0 6px}
 .tools label{font-weight:400;flex:0 1 180px}.tools .wide{flex:1 1 240px}
+#codeForm .wide{flex:0 1 320px}#codeMsg{flex:1 1 260px;align-self:center;color:var(--soft)}
 section{margin-top:26px}
 .head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px}
 table{width:100%;border-collapse:collapse;background:#fff}
