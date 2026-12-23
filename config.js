@@ -28,7 +28,7 @@ window.STUDY_CONFIG = {
     inkLines: ["함께 읽고, 나누고,", "성장할 동료를 찾습니다."],
     body: "바쁜 하루 가운데 잠시 책장을 넘기며 서로의 생각을 나누는 자리입니다.",
     items: [
-      ["신청 대상", "본사는 개인, 지사는 팀 단위"],
+      ["신청 대상", "본사 개인 · 지사 팀"],
       ["활동 내용", "추후 안내"],
       ["일정·장소", "추후 안내"],
     ],
@@ -38,12 +38,12 @@ window.STUDY_CONFIG = {
   deadline: null,
 
   /* ★ 지사 팀 인원(대표자 포함). 정하지 않았으면 null = 제한 없음 */
-  team: { min: null, max: null },
+  team: { min: 3, max: null },
 
   /* 개인정보 수집 안내 */
   privacy: {
     purpose: "스터디그룹 신청 접수와 운영 안내",
-    retentionDays: 180, // ★ 신청일부터 보관하는 일수
+    retentionDays: 30, // ★ 신청일부터 보관하는 일수
     contact: "스터디그룹 운영 담당자",
   },
 };

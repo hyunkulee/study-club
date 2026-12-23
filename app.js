@@ -26,7 +26,7 @@
   const state = {
     type: null,
     hq: { name: "", department: "" },
-    branch: { branch: "", team: "", leader: "", members: [""] },
+    branch: { branch: "", team: "", leader: "", members: Array(Math.max(1, (C.team.min || 2) - 1)).fill("") },
     consent: false,
   };
   let current = COVER, finished = false, savedAt = null;
@@ -73,18 +73,20 @@
   const run = (n) => h("div", { class: "run" },
     h("button", { type: "button", onclick: () => history.back() }, n === NOTICE ? "‹ 표지로" : "‹ 이전"),
     h("span", {}, `${n} / 4`));
+  const headpiece = () => h("img", { class: "head", src: "assets/head.webp", alt: "", width: 1000, height: 400 });
+  const crew = [C.team.min && `${C.team.min}명 이상`, C.team.max && `${C.team.max}명 이하`].filter(Boolean).join(", ");
   const button = (label, onclick) => h("button", { type: onclick ? "button" : "submit", class: "btn", onclick }, h("span", {}, label));
 
   const pages = {
     [TITLE]: () => h("section", { class: "sheet titlepage" },
-      h("p", { class: "latin", lang: "en" }, "Ex Libris"),
+      headpiece(), h("p", { class: "latin", lang: "en" }, "Ex Libris"),
       heading(C.titlePage.map((t, i) => h("span", { class: "write", style: `--d:${i * 0.7}s;--t:1s` }, t)))),
 
     [NOTICE]: () => {
       const N = C.notice, closed = isClosed();
-      const items = [...N.items, ["모집 마감", C.deadline ? day(new Date(C.deadline)) : "추후 안내"]];
+      const items = [...N.items, ...(crew ? [["지사 팀 인원", "대표자 포함 " + crew]] : []), ["모집 마감", C.deadline ? day(new Date(C.deadline)) : "추후 안내"]];
       const t = 0.3 + N.inkLines.length * 0.9;
-      return h("section", { class: "sheet" }, run(NOTICE), heading(N.title),
+      return h("section", { class: "sheet notice" }, run(NOTICE), headpiece(), heading(N.title),
         h("p", { class: "hand" }, N.inkLines.map((l, i) => h("span", { class: "write", style: `--d:${0.3 + i * 0.9}s` }, l))),
         h("p", { class: "rise", style: `--d:${t}s` }, N.body),
         h("dl", { class: "facts rise", style: `--d:${t + 0.2}s` }, items.map(([a, b]) => h("div", {}, h("dt", {}, a), h("dd", {}, b)))),
@@ -96,12 +98,12 @@
       const pick = (type) => async () => { state.type = type; state.consent = false; go(FORM); };
       const choice = (type, name, desc, paths) => {
         const svg = new DOMParser().parseFromString(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" aria-hidden="true"><path d="${paths}"/></svg>`, "image/svg+xml").documentElement;
-        return h("button", { type: "button", class: "choice", onclick: pick(type) }, svg, h("span", {}, h("b", {}, name), h("small", {}, desc)));
+        return h("button", { type: "button", class: "choice", onclick: pick(type) }, h("span", { class: "tome" }, svg, h("b", {}, name)), h("small", {}, desc));
       };
       return h("section", { class: "sheet" }, run(TYPE), heading("어느 소속에서 신청하시나요?"),
         h("div", { class: "choices" },
-          choice("hq", "① 본사", "한 사람씩 개인으로 신청합니다.", "M24 13C19 9 12 8 5 10v27c7-2 14-1 19 3 5-4 12-5 19-3V10c-7-2-14-1-19 3zM24 13v27M10 17c3-.5 6 0 9 1.500M10 23c3-.5 6 0 9 1.500M29 18.500c3-1.500 6-2 9-1.500M29 24.500c3-1.500 6-2 9-1.500"),
-          choice("branch", "② 지사", "대표자가 팀원과 함께 팀으로 신청합니다.", "M8 33h31v8H8a4 4 0 0 1 0-8zM11 37h28M6 24h30a4 4 0 0 1 0 8H6zM6 28h28M12 15h30v8H12a4 4 0 0 1 0-8zM15 19h27M14 7l22-1 .5 8-22 1z")));
+          choice("hq", "① 본사", "개인으로 신청합니다", "M24 13C19 9 12 8 5 10v27c7-2 14-1 19 3 5-4 12-5 19-3V10c-7-2-14-1-19 3zM24 13v27M10 17c3-.5 6 0 9 1.500M10 23c3-.5 6 0 9 1.500M29 18.500c3-1.500 6-2 9-1.500M29 24.500c3-1.500 6-2 9-1.500"),
+          choice("branch", "② 지사", "팀으로 신청합니다", "M8 33h31v8H8a4 4 0 0 1 0-8zM11 37h28M6 24h30a4 4 0 0 1 0 8H6zM6 28h28M12 15h30v8H12a4 4 0 0 1 0-8zM15 19h27M14 7l22-1 .5 8-22 1z")));
     },
 
     [FORM]: () => (state.type === "hq" ? hqForm() : branchForm()),
@@ -146,6 +148,7 @@
     const refresh = () => {
       lead.textContent = clean(b.leader) || "—";
       count.textContent = `팀원 수 ${roster().length}명 (대표자 포함)`;
+      if ($("count-err") && !problems().count) $("count-err").textContent = "";
     };
     const check = () => {
       const e = problems();
@@ -193,7 +196,7 @@
           if (e.key === "Enter" && !e.isComposing && ["branch", "team", "leader"].includes(e.target.id)) {
             e.preventDefault(); ({ branch: $("team"), team: $("leader"), leader: $("m0") || $("add") })[e.target.id].focus();
           } } }, run(FORM),
-      heading("지사 팀 신청서"), h("p", { class: "lead" }, "대표자 한 분이 팀 전체를 신청합니다."),
+      heading("지사 팀 신청서"), h("p", { class: "lead" }, "대표자 한 분이 팀 전체를 신청합니다." + (crew ? ` 팀 인원은 대표자를 포함해 ${crew}입니다.` : "")),
       field("branch", "지사명", b, "branch", { maxlength: 80, placeholder: "예: 부산지사", enterkeyhint: "next" }),
       field("team", "팀명", b, "team", { maxlength: 80, placeholder: "예: 북적북적", enterkeyhint: "next" }),
       leader,
@@ -229,7 +232,7 @@
     });
     return h("section", { class: "sheet" }, run(REVIEW), heading("이대로 신청할까요?"),
       h("dl", { class: "facts" }, rows.map(([a, b]) => h("div", {}, h("dt", {}, a), h("dd", {}, b)))),
-      !hq && team.length === 1 && h("p", { class: "note", style: "margin-top:16px" }, "아직 대표자 한 분만 있습니다. 함께할 팀원이 있다면 이전으로 돌아가 추가해 주세요."),
+      !hq && !C.team.min && team.length === 1 && h("p", { class: "note", style: "margin-top:16px" }, "아직 대표자 한 분만 있습니다. 함께할 팀원이 있다면 이전으로 돌아가 추가해 주세요."),
       h("div", { class: "privacy" }, h("p", {}, h("b", {}, "개인정보 수집·이용 안내")),
         h("p", {}, `수집 항목: ${hq ? "이름, 부서" : "지사명, 팀명, 대표자와 팀원 이름"}, 신청 일시`),
         h("p", {}, `이용 목적: ${P.purpose}`),
@@ -298,30 +301,74 @@
   }
 
   /* ── 책장 넘기기와 이동 ─────────────────────────────────── */
-  const toc = (n) => h("div", { class: "toc" }, h("p", { class: "latin", lang: "en" }, "Contents"), h("i"),
+  const toc = (n) => h("div", { class: "toc" },
+    h("div", { class: "plate" }, h("img", { src: "assets/plate.webp", alt: "", width: 860, height: 1120 }), h("i")),
     h("ol", {}, STEPS.slice(1).map((t, i) => {
       const s = i + 1, past = s < n && !finished;
       return h("li", {}, h("button", { type: "button", disabled: !past, "aria-current": s === n ? "step" : null,
-        onclick: () => history.go(s - current) }, t, h("span", { "aria-hidden": "true" }, ["i", "ii", "iii", "iv", "v"][i])));
-    })), h("img", { src: "assets/seal.webp", alt: "" }));
+        onclick: () => history.go(s - current) }, t));
+    })));
 
   const ended = (el, ms) => new Promise((r) => { // animationend 를 놓쳐도 멈추지 않게
     const t = setTimeout(r, ms);
     el.addEventListener("animationend", (e) => { if (e.target === el) { clearTimeout(t); r(); } });
   });
 
+  /* 종이가 말리며 넘어가는 움직임.
+     오른쪽 아래 모서리부터 들려 접히는 선이 왼쪽으로 이동하고, 접힌 부분은 그 선에 비친 뒷면으로 보입니다.
+     자르기와 이동이 어긋나 보이지 않도록 네 요소를 한 프레임 안에서 함께 갱신합니다. */
+  function curl({ top, rear, fold, cast }, W, H, ms, forward) {
+    const px = (n) => n.toFixed(2) + "px", poly = (...pts) => `polygon(${pts.map(([x, y]) => px(x) + " " + px(y)).join(",")})`;
+    const L = H * 3;
+    fold.style.height = cast.style.height = px(L);
+    const draw = (t) => {
+      const e = t * t * (3 - 2 * t); // 천천히 들려 부드럽게 내려앉음
+      const b = W * (1 - e), k = 0.36 * (1 - e) + 1e-4, x0 = b + H * k; // 접힌 선: (x0,0)–(b,H)
+      const nx = 1 / Math.hypot(1, k), ny = k * nx;
+      const x = Math.min(x0, W), y = x0 > W ? H - (W - b) / k : 0;
+      const c = 2 * nx * nx - 1, s = 2 * nx * ny, depth = Math.min(1, (W - b) / 60, b / 50);
+      top.style.clipPath = poly([0, 0], [x, 0], [x, y], [b, H], [0, H]);
+      rear.style.clipPath = poly([W - x, y], [0, y], [0, H], [W - b, H]);
+      rear.style.transform = `matrix(${c},${s},${-s},${c},${-W * c + 2 * nx * nx * b + s * H},${-s * (W - b) + 2 * ny * ny * H})`;
+      fold.style.transform = `translate(${px(W - b)},${px(H)}) rotate(${Math.atan2(ny, -nx)}rad) translateY(${px(-L / 2)})`;
+      cast.style.transform = `translate(${px(b)},${px(H)}) rotate(${Math.atan2(ny, nx)}rad) translateY(${px(-L / 2)})`;
+      fold.style.opacity = cast.style.opacity = depth;
+    };
+    draw(forward ? 0 : 1);
+    return new Promise((done) => {
+      let start;
+      const step = (now) => {
+        start ??= now;
+        const t = Math.min(1, (now - start) / ms);
+        draw(forward ? t : 1 - t);
+        t < 1 ? requestAnimationFrame(step) : done();
+      };
+      requestAnimationFrame(step);
+      setTimeout(done, ms + 1500); // 화면이 가려져 프레임이 멈춰도 다음으로 진행
+    });
+  }
+
   async function turn(n) {
     const next = pages[n](), forward = n > current, old = right.firstElementChild;
     if (scrollY > 0) scrollTo(0, 0);
     right.inert = left.inert = true;
-    const front = h("div", { class: "page right" }), back = h("div", { class: "page left" }, toc(forward ? n : current));
-    const leaf = h("div", { class: "leaf" + (forward ? "" : " back"), "aria-hidden": "true" }, front, back);
-    leaf.inert = true;
-    if (forward) { front.append(old); right.replaceChildren(next); } else { front.append(next); left.replaceChildren(toc(n)); }
-    book.append(leaf);
-    if (!calm.matches) await ended(leaf, 1300);
-    right.replaceChildren(next); left.replaceChildren(toc(n));
-    leaf.remove();
+    if (!calm.matches) {
+      const top = h("div", { class: "page right" }), rear = h("div", { class: "page left" }, toc(forward ? n : current));
+      const s1 = h("div", { class: "strip" }), s2 = h("div", { class: "strip" });
+      rear.append(s2);
+      const layer = h("div", { class: "curl", "aria-hidden": "true" }, h("div", { class: "under" }, s1), top, h("div", { class: "flap" }, rear));
+      layer.inert = true;
+      (forward ? old : next).classList.add("still"); // 이미 쓰인 글씨가 다시 써지지 않게
+      if (forward) old.style.cssText = `flex:none;height:${old.offsetHeight}px`; // 새 쪽 높이에 따라 밀리지 않게
+      book.classList.add("turning");
+      if (forward) { top.append(old); right.replaceChildren(next); } else { top.append(next); left.replaceChildren(toc(n)); }
+      book.append(layer);
+      await curl({ top, rear, fold: s2, cast: s1 }, layer.offsetWidth, layer.offsetHeight, innerWidth < 980 ? 900 : 1100, forward);
+      if (!forward) right.replaceChildren(next);
+      layer.remove();
+      book.classList.remove("turning");
+    } else right.replaceChildren(next);
+    left.replaceChildren(toc(n));
     current = n;
     right.inert = left.inert = false;
     right.querySelector("h2").focus({ preventScroll: true });
@@ -378,10 +425,11 @@
   /* 버튼을 누른 자리에서 잉크가 번지는 효과 */
   document.addEventListener("click", (e) => {
     const b = e.target.closest(".btn,.choice,.plaque");
+    const host = b && (b.querySelector(".tome") || b);
     if (!b || calm.matches) return;
-    const r = b.getBoundingClientRect(), k = e.detail === 0;
+    const r = host.getBoundingClientRect(), k = e.detail === 0;
     const blot = h("i", { class: "blot", style: `left:${k ? r.width / 2 : e.clientX - r.left}px;top:${k ? r.height / 2 : e.clientY - r.top}px` });
-    b.append(blot);
+    host.append(blot);
     blot.addEventListener("animationend", () => blot.remove());
   }, true);
 

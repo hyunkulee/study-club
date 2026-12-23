@@ -23,7 +23,7 @@ create table public.studyclub_settings (
   retention_days int check (retention_days >= 1),
   check (team_min is null or team_max is null or team_min <= team_max)
 );
-insert into public.studyclub_settings (retention_days) values (180);
+insert into public.studyclub_settings (team_min, retention_days) values (3, 30);
 
 -- 관리자 계정
 create table public.studyclub_admins (
