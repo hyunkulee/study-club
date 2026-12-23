@@ -15,7 +15,7 @@ window.STUDY_CONFIG = {
 
   /* 첫 화면 */
   cover: {
-    title: "스터디그룹 모집",
+    title: "동방\n사내스터디그룹 모집",   // \n 은 줄바꿈
     button: "모집 안내 보기",
   },
 
@@ -37,7 +37,7 @@ window.STUDY_CONFIG = {
   },
 
   /* ★ 모집 마감일. 예: "2027-01-31T18:00:00+09:00"  정하지 않았으면 null */
-  deadline: null,
+  deadline: "2027-01-15T23:59:59+09:00",
 
   /* ★ 지사 팀 인원(대표자 포함). 정하지 않았으면 null = 제한 없음 */
   team: { min: 3, max: null },
