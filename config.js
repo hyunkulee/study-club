@@ -15,7 +15,7 @@ window.STUDY_CONFIG = {
 
   /* 첫 화면 */
   cover: {
-    title: "동방\n사내스터디그룹 모집",   // \n 은 줄바꿈
+    title: "동방 사내스터디그룹 모집",
     button: "모집 안내 보기",
   },
 
